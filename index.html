@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Canvas System</title>
+    <link rel="stylesheet" href="all-in-organizer.css">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2300d4ff'%3E%3Cpath d='M20 7h-4V5c0-.55-.45-1-1-1h-6c-.55 0-1 .45-1 1v2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zM10 5h4v2h-4V5zm1 13c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z'/%3E%3C/svg%3E">
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">Business Canvas</div>
+                <button class="sidebar-toggle" id="sidebarToggle">◁</button>
+            </div>
+            <div class="search-container">
+                <input type="text" id="searchInput" placeholder="Search tags, modules, resources..." class="search-input">
+                <div id="searchResults" class="search-results"></div>
+            </div>
+            <div class="nav-item active" data-canvas="overview" ondragover="handleNavDragOver(event)" ondrop="handleNavDrop(event)">📊 Overview</div>
+            <div class="nav-item" data-canvas="strategy" ondragover="handleNavDragOver(event)" ondrop="handleNavDrop(event)">🎯 Strategy</div>
+            <div class="nav-item" data-canvas="course-backend" ondragover="handleNavDragOver(event)" ondrop="handleNavDrop(event)">📚 Course Backend</div>
+            <div class="nav-item" data-canvas="acquisition" ondragover="handleNavDragOver(event)" ondrop="handleNavDrop(event)">📈 Acquisition</div>
+            <div class="nav-item" data-canvas="course-frontend" ondragover="handleNavDragOver(event)" ondrop="handleNavDrop(event)">🖥️ Course Frontend</div>
+            <div class="nav-item" data-canvas="operations" ondragover="handleNavDragOver(event)" ondrop="handleNavDrop(event)">⚙️ Operations</div>
+
+            <div class="data-controls">
+                <button class="btn" onclick="exportData()">📤 Export Backup</button>
+                <button class="btn" onclick="importData()">📥 Import Backup</button>
+                <button class="btn" id="clearStorageBtn" onclick="if(confirm('Clear all storage?')) clearStorage()">✕ Clear Storage</button>
+                <input type="file" id="importFile" accept=".json" style="display: none;" onchange="handleImport(this)">
+            </div>
+        </div>
+
+        <div class="canvas-container" id="canvasContainer"></div>
+    </div>
+
+    <script src="all-in-organizer-const.js"></script>
+    <script src="all-in-organizer-storage.js"></script>
+    <script src="all-in-organizer-edit.js"></script>
+    <script src="all-in-organizer-drag-drop.js"></script>
+    <script>
+// auto-save and auto-load
+
+// DECLARE currentCanvas variable at the TOP of your script (before init function)
+let currentCanvas = 'overview';
+
+async function init() {
+    await initDB();
+    await migrateFromLocalStorage();
+    await loadData();
+
+    // Check URL for canvas parameter
+    const urlParams = new URLSearchParams(window.location.search);
+    const canvasParam = urlParams.get('canvas');
+
+    if (canvasParam && canvasData[canvasParam]) {
+        console.log('📂 Loading canvas from URL:', canvasParam);
+        currentCanvas = canvasParam;
+
+        // Update active nav item
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.classList.remove('active');
+            if (item.dataset.canvas === canvasParam) {
+                item.classList.add('active');
+            }
+        });
+    } else {
+        currentCanvas = 'overview';
+    }
+
+    renderCurrentCanvas();
+    updateNavItemCounts(); // Update nav counts on initial load
+    console.log('✅ Data loaded, current canvas:', currentCanvas);
+}
+
+// Update clear storage button after any data changes
+function updateUIAfterDataChange() {
+    updateClearStorageButton();
+}
+
+init();
+
+// Auto-save is now handled in each individual save function in all-in-organizer-edit.js
+        function renderOverview() {
+            return `
+                <div class="canvas-title">Business Overview & Connections</div>
+                <div class="overview-map">
+                    <div class="canvas-node" onclick="navigateToCanvas('strategy')">
+                        <h3>🎯 Strategy</h3>
+                        <p>Target audience, pricing, marketing strategy, niche research</p>
+                    </div>
+                    <div class="canvas-node" onclick="navigateToCanvas('course-backend')">
+                        <h3>📚 Course Backend</h3>
+                        <p>Course structure, content, materials, stages</p>
+                    </div>
+                    <div class="canvas-node" onclick="navigateToCanvas('acquisition')">
+                        <h3>📈 Acquisition</h3>
+                        <p>Lead gen, funnel, campaigns, content strategy</p>
+                    </div>
+                    <div class="canvas-node" onclick="navigateToCanvas('course-frontend')">
+                        <h3>🖥️ Course Frontend</h3>
+                        <p>Landing pages, platform, admin, user interface</p>
+                    </div>
+                    <div class="canvas-node" onclick="navigateToCanvas('operations')">
+                        <h3>⚙️ Operations</h3>
+                        <p>Delivery, automation, support, analytics</p>
+                    </div>
+                </div>
+                <div class="connections">
+                    <h3 style="color: #00d4ff; margin-bottom: 20px;">Key Relationships</h3>
+                    <div class="connection-item">
+                        <span>Strategy: Target Audience</span>
+                        <span class="connection-arrow">→</span>
+                        <span>Course Backend: Customer-Specific Content</span>
+                    </div>
+                    <div class="connection-item">
+                        <span>Course Backend: Customer Profile</span>
+                        <span class="connection-arrow">→</span>
+                        <span>Acquisition: Lead Generation</span>
+                    </div>
+                    <div class="connection-item">
+                        <span>Acquisition: Campaign</span>
+                        <span class="connection-arrow">→</span>
+                        <span>Course Frontend: Landing Page</span>
+                    </div>
+                    <div class="connection-item">
+                        <span>Course Frontend: Enrollment</span>
+                        <span class="connection-arrow">→</span>
+                        <span>Operations: Onboarding</span>
+                    </div>
+                    <div class="connection-item">
+                        <span>Strategy: Target Audience</span>
+                        <span class="connection-arrow">→</span>
+                        <span>Operations: Custom Support</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function processTextForPreview(htmlContent) {
+            if (!htmlContent) return 'Empty text block';
+
+            // Convert <br> and <p> tags to newlines
+            let processed = htmlContent
+                .replace(/<br\s*\/?>/gi, '\n')
+                .replace(/<\/p>/gi, '\n')
+                .replace(/<p[^>]*>/gi, '');
+
+            // Keep basic formatting tags: <b>, <i>, <strong>, <em>, <u>
+            // Remove all other HTML tags
+            processed = processed.replace(/<(?!\/?(b|i|strong|em|u)\b)[^>]*>/gi, '');
+
+            // Decode HTML entities for basic ones
+            processed = processed
+                .replace(/</g, '<')
+                .replace(/>/g, '>')
+                .replace(/&/g, '&')
+                .replace(/"/g, '"')
+                .replace(/'/g, "'");
+
+            // Trim and limit length
+            const maxLength = 200;
+            if (processed.length > maxLength) {
+                processed = processed.substring(0, maxLength) + '...';
+            }
+
+            return processed.trim() || 'Empty text block';
+        }
+
+        function renderTextContent(canvasId, module) {
+            const textBlocks = module.textBlocks || [{title: '', content: module.content || ''}];
+            const textBlocksHTML = textBlocks.map((block, idx) => {
+                // Ensure block is an object with title and content
+                const blockObj = typeof block === 'string' ? {title: '', content: block} : block;
+                // Create separate title overlay and preview text
+                const titleOverlay = blockObj.title ? `<div class="text-title-overlay">${blockObj.title}</div>` : '';
+                const previewText = processTextForPreview(blockObj.content);
+                return `
+                <div class="text-item" data-canvas="${canvasId}" data-module="${module.id}" data-block-index="${idx}" draggable="true" onclick="openTextPreview('${canvasId}', '${module.id}', ${idx}, '${module.title}')" ondragstart="handleTextBlockDragStart(event, '${canvasId}', '${module.id}', ${idx})" ondragend="handleTextBlockDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)">
+                    ${titleOverlay}
+                    <div class="text-preview" style="white-space: pre-line;">${previewText}</div>
+                    <button class="btn delete-overlay" onclick="if(confirm('Delete this text block?')) deleteTextBlock('${canvasId}', '${module.id}', ${idx}); event.stopPropagation()">🗑️</button>
+                </div>
+            `;}).join('');
+
+            return `
+                <div class="module-content" onclick="event.stopPropagation()">
+                    <div class="text-grid" data-canvas-id="${canvasId}" data-module-id="${module.id}" onclick="event.stopPropagation()" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                        ${textBlocksHTML}
+                    </div>
+                    <button class="btn add-text-btn" onclick="addTextBlock('${canvasId}', '${module.id}'); event.stopPropagation()">+ Add Text Block</button>
+                </div>
+            `;
+        }
+
+        function renderTable(canvasId, module) {
+            const tables = module.tables || [module.tableData || [['Column 1', 'Column 2'], ['', '']]];
+            const tablesHTML = tables.map((tableData, tableIdx) => {
+                const colCount = tableData[0] ? tableData[0].length : 2;
+                const resizersHTML = Array.from({length: colCount - 1}, (_, i) => `<div class="resizer" data-column="${i}" onmousedown="startColumnResize(event, '${canvasId}', '${module.id}', ${tableIdx}, ${i})"></div>`).join('');
+
+                return `
+                <div class="table-block selectable-table" style="position: relative;" data-canvas="${canvasId}" data-module="${module.id}" data-table-index="${tableIdx}" onclick="selectTable(this, '${canvasId}', '${module.id}', ${tableIdx}); event.stopPropagation()" onload="checkTableSize(this)" draggable="true" ondragstart="handleTableDragStart(event, '${canvasId}', '${module.id}', ${tableIdx})" ondragend="handleTableDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)">
+                    <table data-canvas="${canvasId}" data-module="${module.id}" data-table-index="${tableIdx}" onclick="event.stopPropagation()">
+                        ${tableData.map((row, rowIdx) => `
+                            <tr>
+                                ${row.map((cell, cellIdx) => {
+                                    const tag = rowIdx === 0 ? 'th' : 'td';
+                                    const editable = rowIdx === 0 ? 'false' : 'true';
+                                    return `<${tag} contenteditable="${editable}" onblur="saveTableCell(this, ${rowIdx}, ${cellIdx}, ${tableIdx})" onclick="selectTableCell(this, ${rowIdx}, ${cellIdx}, '${canvasId}', '${module.id}', ${tableIdx}); event.stopPropagation()">${cell}</${tag}>`;
+                                }).join('')}
+                                ${rowIdx > 0 ? `<td class="row-delete-cell"><button class="btn delete-row-btn" onclick="deleteTableRow('${canvasId}', '${module.id}', ${tableIdx}, ${rowIdx}); event.stopPropagation()" title="Delete Row" style="display: none;">🗑️</button></td>` : ''}
+                            </tr>
+                        `).join('')}
+                    </table>
+                    ${resizersHTML}
+                    <div class="table-controls">
+                        <button class="btn add-row-btn" onclick="addTableRow('${canvasId}', '${module.id}', ${tableIdx}); event.stopPropagation()">+ Add Row</button>
+                        <button class="btn add-column-btn" onclick="addTableColumn('${canvasId}', '${module.id}', ${tableIdx}); event.stopPropagation()">+ Add Column</button>
+                    </div>
+                    <button class="btn delete-overlay table-delete-btn" onclick="if(confirm('Delete this table?')) deleteTable('${canvasId}', '${module.id}', ${tableIdx}); event.stopPropagation()" style="display: none;">🗑️</button>
+                    <div class="cell-delete-controls" style="display: none; position: absolute; top: 8px; right: 8px; display: flex; gap: 4px;">
+                        <button class="btn delete-column-btn" onclick="deleteTableColumn('${canvasId}', '${module.id}', ${tableIdx}, window.selectedCellCol); event.stopPropagation()" title="Delete Column">🗑️</button>
+                    </div>
+                </div>
+            `;}).join('');
+
+            return `
+                <div class="module-content" onclick="event.stopPropagation()">
+                    <div class="tables-container" data-canvas-id="${canvasId}" data-module-id="${module.id}" onclick="event.stopPropagation()" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                        ${tablesHTML}
+                    </div>
+                    <div class="table-input-group" onclick="event.stopPropagation()">
+                        <textarea id="table-paste-${module.id}" placeholder="Paste table data (use | or TAB to separate columns, new lines for rows)" rows="3"></textarea>
+                        <button class="btn btn-primary" onclick="addTableFromPaste('${canvasId}', '${module.id}'); event.stopPropagation()">+ Add Table</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLinks(canvasId, module) {
+            const links = module.links || [];
+            const linksHTML = links.map((link, idx) => `
+                <div class="link-item" style="position: relative;" data-canvas="${canvasId}" data-module="${module.id}" data-link-index="${idx}" draggable="true" ondragstart="handleLinkDragStart(event, '${canvasId}', '${module.id}', ${idx})" ondragend="handleLinkDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)">
+                    <a href="${link.url}" target="_blank">${link.title}</a>
+                    <button class="btn delete-overlay" onclick="if(confirm('Delete this link?')) deleteLink('${canvasId}', '${module.id}', ${idx}); event.stopPropagation()">🗑️</button>
+                </div>
+            `).join('');
+
+            return `
+                <div class="module-content" onclick="event.stopPropagation()">
+                    <div class="link-list" data-canvas-id="${canvasId}" data-module-id="${module.id}" onclick="event.stopPropagation()" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                        ${linksHTML}
+                    </div>
+                    <div class="link-input-group" onclick="event.stopPropagation()">
+                        <input type="text" placeholder="Link title" id="link-title-${module.id}">
+                        <input type="url" placeholder="https://..." id="link-url-${module.id}">
+                        <button class="btn btn-primary" onclick="addLink('${canvasId}', '${module.id}'); event.stopPropagation()">Add</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderImages(canvasId, module) {
+            const images = module.images || [];
+            const imagesHTML = images.map((img, idx) => `
+                <div class="image-item" data-canvas="${canvasId}" data-module="${module.id}" data-image-index="${idx}" draggable="true" ondragstart="handleImageDragStart(event, '${canvasId}', '${module.id}', ${idx})" ondragend="handleImageDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)">
+                    <img src="${img}" alt="Image ${idx + 1}" style="max-width: 100%; max-height: 150px; object-fit: cover; cursor: pointer;" onclick="openMediaPreview('image', '${img}', 'Image ${idx + 1} from ${module.title}')">
+                    <button class="btn delete-overlay" onclick="if(confirm('Delete this image?')) deleteImage('${canvasId}', '${module.id}', ${idx}); event.stopPropagation()">🗑️</button>
+                </div>
+            `).join('');
+
+            return `
+                <div class="module-content" onclick="event.stopPropagation()">
+                    <div class="resource-input-group" onclick="event.stopPropagation()" style="display: flex; align-items: center; gap: 8px;">
+                        <label class="file-input-label framed" style="margin: 0;">
+                            📷 Upload Local...
+                            <input type="file" accept="image/*" onchange="addImage('${canvasId}', '${module.id}', this)">
+                        </label>
+                        <input type="url" placeholder="External image URL..." id="image-url-${module.id}" style="flex: 1; padding: 4px;">
+                        <button class="btn" onclick="addImageFromUrl('${canvasId}', '${module.id}'); event.stopPropagation()">Add URL...</button>
+                    </div>
+                    <div class="image-grid" data-canvas-id="${canvasId}" data-module-id="${module.id}" onclick="event.stopPropagation()" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                        ${imagesHTML}
+                    </div>
+
+                </div>
+            `;
+        }
+
+        function renderAudio(canvasId, module) {
+            const audioFiles = module.audioFiles || [];
+            const audioHTML = audioFiles.map((audio, idx) => `
+                <div class="audio-item" style="position: relative;" data-canvas="${canvasId}" data-module="${module.id}" data-audio-index="${idx}" draggable="true" ondragstart="handleAudioDragStart(event, '${canvasId}', '${module.id}', ${idx})" ondragend="handleAudioDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="cursor: pointer; color: #00d4ff;" onclick="openMediaPreview('audio', '${audio.data}', '${audio.name}', '${audio.name}')">${audio.name}</span>
+                    </div>
+                    <audio controls src="${audio.data}"></audio>
+                    <button class="btn delete-overlay" onclick="if(confirm('Delete this audio file?')) deleteAudio('${canvasId}', '${module.id}', ${idx}); event.stopPropagation()">🗑️</button>
+                </div>
+            `).join('');
+
+            return `
+                <div class="module-content" onclick="event.stopPropagation()">
+                    <div class="resource-input-group" onclick="event.stopPropagation()" style="display: flex; align-items: center; gap: 8px;">
+                        <label class="file-input-label framed" style="margin: 0;">
+                            🎵 Upload Local...
+                            <input type="file" accept="audio/*" onchange="addAudio('${canvasId}', '${module.id}', this)">
+                        </label>
+                        <input type="url" placeholder="External audio URL..." id="audio-url-${module.id}" style="flex: 1; padding: 4px;">
+                        <button class="btn" onclick="addAudioFromUrl('${canvasId}', '${module.id}'); event.stopPropagation()">Add URL...</button>
+                    </div>
+                    <div class="audio-list" data-canvas-id="${canvasId}" data-module-id="${module.id}" onclick="event.stopPropagation()" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                        ${audioHTML}
+                    </div>
+
+                </div>
+            `;
+        }
+
+        function renderVideo(canvasId, module) {
+            const videos = module.videos || [];
+            const videosHTML = videos.map((vid, idx) => `
+                <div class="video-item" data-canvas="${canvasId}" data-module="${module.id}" data-video-index="${idx}" draggable="true" ondragstart="handleVideoDragStart(event, '${canvasId}', '${module.id}', ${idx})" ondragend="handleVideoDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                    <video src="${vid}" controls style="max-width: 100%; max-height: 150px; object-fit: cover; cursor: pointer;" onclick="openMediaPreview('video', '${vid}', 'Video ${idx + 1} from ${module.title}')"></video>
+                    <button class="btn delete-overlay" onclick="if(confirm('Delete this video?')) deleteVideo('${canvasId}', '${module.id}', ${idx}); event.stopPropagation()">🗑️</button>
+                </div>
+            `).join('');
+
+            return `
+                <div class="module-content" onclick="event.stopPropagation()">
+                    <div class="resource-input-group" onclick="event.stopPropagation()" style="display: flex; align-items: center; gap: 8px;">
+                        <label class="file-input-label framed" style="margin: 0;">
+                            🎥 Upload Local...
+                            <input type="file" accept="video/*" onchange="addVideo('${canvasId}', '${module.id}', this)">
+                        </label>
+                        <input type="url" placeholder="External video URL..." id="video-url-${module.id}" style="flex: 1; padding: 4px;">
+                        <button class="btn" onclick="addVideoFromUrl('${canvasId}', '${module.id}'); event.stopPropagation()">Add URL...</button>
+                    </div>
+                    <div class="video-grid" data-canvas-id="${canvasId}" data-module-id="${module.id}" onclick="event.stopPropagation()" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                        ${videosHTML}
+                    </div>
+
+                </div>
+            `;
+        }
+
+        function renderDocuments(canvasId, module) {
+            const documents = module.documents || [];
+            const documentsHTML = documents.map((doc, idx) => `
+                <div class="document-item" style="position: relative;" data-canvas="${canvasId}" data-module="${module.id}" data-document-index="${idx}" draggable="true" ondragstart="handleDocumentDragStart(event, '${canvasId}', '${module.id}', ${idx})" ondragend="handleDocumentDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)">
+                    <a href="${doc.url}" target="_blank">${doc.title}</a>
+                    <button class="btn delete-overlay" onclick="if(confirm('Delete this document?')) deleteDocument('${canvasId}', '${module.id}', ${idx}); event.stopPropagation()">🗑️</button>
+                </div>
+            `).join('');
+
+            return `
+                <div class="module-content" onclick="event.stopPropagation()">
+                    <div class="document-list" data-canvas-id="${canvasId}" data-module-id="${module.id}" onclick="event.stopPropagation()" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                        ${documentsHTML}
+                    </div>
+                    <div class="document-input-group" onclick="event.stopPropagation()">
+                        <input type="text" placeholder="Document title" id="doc-title-${module.id}">
+                        <input type="url" placeholder="https://..." id="doc-url-${module.id}">
+                        <button class="btn btn-primary" onclick="addDocument('${canvasId}', '${module.id}'); event.stopPropagation()">Add</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderModuleContent(canvasId, module) {
+            switch(module.type) {
+                case 'text':
+                    return renderTextContent(canvasId, module);
+                case 'table':
+                    return renderTable(canvasId, module);
+                case 'links':
+                    return renderLinks(canvasId, module);
+                case 'images':
+                    return renderImages(canvasId, module);
+                case 'audio':
+                    return renderAudio(canvasId, module);
+                case 'video':
+                    return renderVideo(canvasId, module);
+                case 'documents':
+                    return renderDocuments(canvasId, module);
+                default:
+                    return renderTextContent(canvasId, module);
+            }
+        }
+
+        function getElementCount(module, type) {
+              switch(type) {
+                  case 'text':
+                      return (module.textBlocks || [{title: '', content: module.content || ''}]).length;
+                  case 'table':
+                      return (module.tables || [module.tableData || [['', '']]]).length;
+                  case 'links':
+                      return (module.links || []).length;
+                  case 'images':
+                      return (module.images || []).length;
+                  case 'audio':
+                      return (module.audioFiles || []).length;
+                  case 'video':
+                      return (module.videos || []).length;
+                  case 'documents':
+                      return (module.documents || []).length;
+                  default:
+                      return 0;
+              }
+          }
+
+         function getModuleTotalElements(module) {
+             return getElementCount(module, 'text') +
+                    getElementCount(module, 'table') +
+                    getElementCount(module, 'links') +
+                    getElementCount(module, 'images') +
+                    getElementCount(module, 'audio') +
+                    getElementCount(module, 'video') +
+                    getElementCount(module, 'documents');
+         }
+
+         function renderModule(canvasId, module) {
+             const relations = module.relations || [];
+             const relationsHTML = relations.length > 0 ?
+                 `<div style="margin-top: 12px;">
+                     ${relations.map(rel => `<span class="relation-tag">🔗 ${rel}</span>`).join('')}
+                 </div>` : '';
+
+             const textCount = getElementCount(module, 'text');
+             const tableCount = getElementCount(module, 'table');
+             const linksCount = getElementCount(module, 'links');
+             const imagesCount = getElementCount(module, 'images');
+             const audioCount = getElementCount(module, 'audio');
+             const videoCount = getElementCount(module, 'video');
+             const documentsCount = getElementCount(module, 'documents');
+             const totalModuleElements = getModuleTotalElements(module);
+
+             return `
+                     <div class="module" data-module-id="${module.id}" data-canvas-id="${canvasId}" draggable="true" onclick="selectModule(this)" ondragstart="handleModuleDragStart(event)" ondragend="handleModuleDragEnd(event)" ondragover="handleModuleDragOver(event)" ondragleave="handleModuleDragLeave(event)" ondrop="handleModuleDrop(event)">
+                         <div class="module-header" onclick="selectModule(this.closest('.module'))">
+                         <div class="module-title" contenteditable="true" onblur="saveModuleTitle('${canvasId}', '${module.id}', this)" onclick="event.stopPropagation()">${module.title}</div>
+                         <button class="btn open-module-btn" onclick="openModuleView('${canvasId}', '${module.id}'); event.stopPropagation()">🎨 Open Module View</button>
+                         <button class="btn delete-btn emoji-only" onclick="deleteModule('${canvasId}', '${module.id}'); event.stopPropagation()">🗑️</button>
+                     </div>
+                     <div class="content-type-selector" onclick="selectModule(this.closest('.module'))">
+                         <button class="type-btn ${module.type === 'text' ? 'active' : ''}" onclick="changeModuleType('${canvasId}', '${module.id}', 'text'); event.stopPropagation()">📝 Text${textCount > 0 ? ` (${textCount})` : ''}</button>
+                         <button class="type-btn ${module.type === 'table' ? 'active' : ''}" onclick="changeModuleType('${canvasId}', '${module.id}', 'table'); event.stopPropagation()">📊 Table${tableCount > 0 ? ` (${tableCount})` : ''}</button>
+                         <button class="type-btn ${module.type === 'links' ? 'active' : ''}" onclick="changeModuleType('${canvasId}', '${module.id}', 'links'); event.stopPropagation()">🔗 Links${linksCount > 0 ? ` (${linksCount})` : ''}</button>
+                         <button class="type-btn ${module.type === 'images' ? 'active' : ''}" onclick="changeModuleType('${canvasId}', '${module.id}', 'images'); event.stopPropagation()">🖼️ Images${imagesCount > 0 ? ` (${imagesCount})` : ''}</button>
+                         <button class="type-btn ${module.type === 'audio' ? 'active' : ''}" onclick="changeModuleType('${canvasId}', '${module.id}', 'audio'); event.stopPropagation()">🎵 Audio${audioCount > 0 ? ` (${audioCount})` : ''}</button>
+                         <button class="type-btn ${module.type === 'video' ? 'active' : ''}" onclick="changeModuleType('${canvasId}', '${module.id}', 'video'); event.stopPropagation()">🎥 Video${videoCount > 0 ? ` (${videoCount})` : ''}</button>
+                         <button class="type-btn ${module.type === 'documents' ? 'active' : ''}" onclick="changeModuleType('${canvasId}', '${module.id}', 'documents'); event.stopPropagation()">📄 Documents${documentsCount > 0 ? ` (${documentsCount})` : ''}</button>
+                         <div class="module-element-count" style="margin-left: auto; font-size: 12px; color: #00d4ff; padding: 5px 5px; background: rgba(0, 212, 255, 0.1); border-radius: 4px;">Total Elements: ${totalModuleElements}</div>
+                     </div>
+                     <div class="module-content-wrapper" onclick="selectModule(this.closest('.module'))">
+                         ${renderModuleContent(canvasId, module)}
+                     </div>
+                     ${relationsHTML}
+                 </div>
+             `;
+         }
+
+        function renderCanvas(canvasId) {
+            if (canvasId === 'overview') {
+                return renderOverview();
+            }
+
+            const canvas = canvasData[canvasId];
+            const modulesHTML = canvas.modules.map(m => renderModule(canvasId, m)).join('');
+
+            return `
+                <div class="canvas-title">${canvas.title}</div>
+                ${modulesHTML}
+                <button class="add-module-btn" onclick="addModule('${canvasId}')">+ Add Module</button>
+            `;
+        }
+
+        function openMediaPreview(type, src, title, name = '') {
+            // Remove existing modal if any
+            const existingModal = document.getElementById('mediaPreviewModal');
+            if (existingModal) {
+                existingModal.remove();
+            }
+
+            // Create modal overlay
+            const modal = document.createElement('div');
+            modal.id = 'mediaPreviewModal';
+            modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;z-index:10000;padding:20px;';
+
+            // Create modal content
+            let mediaContent = '';
+            switch(type) {
+                case 'image':
+                    mediaContent = `<img src="${src}" alt="${title}" style="max-width:90vw;max-height:80vh;object-fit:contain;border-radius:8px;">`;
+                    break;
+                case 'video':
+                    mediaContent = `<video controls style="max-width:90vw;max-height:80vh;border-radius:8px;"><source src="${src}" type="video/mp4">Your browser does not support the video tag.</video>`;
+                    break;
+                case 'audio':
+                    mediaContent = `<div style="text-align:center;"><div style="color:#e0e0e0;margin-bottom:16px;font-size:16px;">${name || 'Audio File'}</div><audio controls style="width:500px;max-width:90vw;"><source src="${src}" type="audio/mpeg">Your browser does not support the audio element.</audio></div>`;
+                    break;
+            }
+
+            modal.innerHTML = `
+                <div style="background:#1a1a1a;border-radius:12px;padding:24px;max-width:95vw;max-height:95vh;position:relative;box-shadow:0 10px 40px rgba(0,0,0,0.5);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #333;">
+                        <div style="color:#00d4ff;font-size:18px;font-weight:600;">${title}</div>
+                        <button onclick="document.getElementById('mediaPreviewModal').remove()" style="background:#333;border:none;color:#e0e0e0;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:16px;">✕ Close</button>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:center;min-height:200px;">
+                        ${mediaContent}
+                    </div>
+                </div>
+            `;
+
+            // Close on click outside or ESC key
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+
+            document.addEventListener('keydown', function escHandler(e) {
+                if (e.key === 'Escape') {
+                    modal.remove();
+                    document.removeEventListener('keydown', escHandler);
+                }
+            });
+
+            document.body.appendChild(modal);
+        }
+
+        function openTextPreview(canvasId, moduleId, blockIndex, moduleTitle) {
+            // Remove existing modal if any
+            const existingModal = document.getElementById('textPreviewModal');
+            if (existingModal) {
+                existingModal.remove();
+            }
+
+            // Get the text content
+            const module = canvasData[canvasId].modules.find(m => m.id === moduleId);
+            const block = module.textBlocks[blockIndex] || {title: '', content: ''};
+            const blockObj = typeof block === 'string' ? {title: '', content: block} : block;
+            const textContent = blockObj.content;
+            const blockTitle = blockObj.title;
+
+            // Create modal overlay
+            const modal = document.createElement('div');
+            modal.id = 'textPreviewModal';
+            modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;z-index:10000;padding:20px;';
+
+            modal.innerHTML = `
+                <div style="background:#1a1a1a;border-radius:12px;padding:24px;max-width:95vw;max-height:95vh;position:relative;box-shadow:0 10px 40px rgba(0,0,0,0.5);width:90vw;height:90vh;display:flex;flex-direction:column;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #333;">
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <label for="moduleTitleInput" style="color:#e0e0e0;font-size:16px;font-weight:500;">Module:</label>
+                                <div contenteditable="true" id="moduleTitleInput" class="editable-plain-text" style="color:#e0e0e0;font-size:18px;font-weight:600;outline:none;" onblur="saveModuleTitleFromModal('${canvasId}', '${moduleId}')" data-placeholder="Module title...">${moduleTitle}</div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <label for="blockTitleInput" style="color:white;font-size:15px;font-weight:500;">Text Block Name:</label>
+                                <div contenteditable="true" id="blockTitleInput" class="editable-plain-text" style="color:#00d4ff;font-size:18px;outline:none;" onblur="saveBlockTitleFromModal('${canvasId}', '${moduleId}', ${blockIndex})" data-placeholder="Text block title...">${blockTitle}</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <div style="color:#00d4ff;6px;font-weight:500;">${canvasData[canvasId].title}</div>
+                            <div style="display:flex;gap:8px;">
+                                <button onclick="saveTextPreview('${canvasId}', '${moduleId}', ${blockIndex})" style="background:#00d4ff;border:none;color:#0a0a0a;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600;">💾 Save</button>
+                                <button onclick="document.getElementById('textPreviewModal').remove()" style="background:#333;border:none;color:#e0e0e0;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:14px;">✕ Close</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="flex:1;overflow:auto;padding:16px;background:#252525;border-radius:8px;border:1px solid #333;">
+                        <div id="textPreviewContent"
+                              class="content-editable"
+                              contenteditable="true"
+                              data-canvas="${canvasId}"
+                              data-module="${moduleId}"
+                              data-block-index="${blockIndex}"
+                              data-placeholder="Enter content here..."
+                              style="min-height:100%;border:none;background:transparent;outline:none;color:#e0e0e0;font-size:16px;line-height:1.6;">${textContent}</div>
+                    </div>
+                </div>
+            `;
+
+            // Close on click outside or ESC key
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+
+            document.addEventListener('keydown', function escHandler(e) {
+                if (e.key === 'Escape') {
+                    modal.remove();
+                    document.removeEventListener('keydown', escHandler);
+                }
+            });
+
+            document.body.appendChild(modal);
+        }
+
+        async function saveTextPreview(canvasId, moduleId, blockIndex) {
+            const contentElement = document.getElementById('textPreviewContent');
+            if (contentElement) {
+                const content = contentElement.innerHTML;
+                const module = canvasData[canvasId].modules.find(m => m.id === moduleId);
+                if (module) {
+                    if (!module.textBlocks) module.textBlocks = [];
+                    if (typeof module.textBlocks[blockIndex] === 'string') {
+                        module.textBlocks[blockIndex] = {title: '', content: module.textBlocks[blockIndex]};
+                    }
+                    module.textBlocks[blockIndex].content = content;
+                    await saveModule(canvasId, moduleId, module);
+                    // Show success feedback
+                    const saveBtn = document.querySelector('#textPreviewModal button[onclick*="saveTextPreview"]');
+                    if (saveBtn) {
+                        const originalText = saveBtn.textContent;
+                        saveBtn.textContent = '✓ Saved';
+                        saveBtn.style.background = '#28a745';
+                        setTimeout(() => {
+                            saveBtn.textContent = originalText;
+                            saveBtn.style.background = '#00d4ff';
+                        }, 1500);
+                    }
+                }
+            }
+        }
+
+        async function saveModuleTitleFromModal(canvasId, moduleId) {
+            const titleInput = document.getElementById('moduleTitleInput');
+            if (titleInput) {
+                const newTitle = titleInput.textContent.trim();
+                if (newTitle) {
+                    const module = canvasData[canvasId].modules.find(m => m.id === moduleId);
+                    if (module) {
+                        module.title = newTitle;
+                        await saveModule(canvasId, moduleId, module);
+                        // Update the modal title display
+                        const modalTitle = document.querySelector('#textPreviewModal .modal-title');
+                        if (modalTitle) {
+                            modalTitle.textContent = newTitle;
+                        }
+                    }
+                }
+            }
+        }
+
+        async function saveBlockTitleFromModal(canvasId, moduleId, blockIndex) {
+            const titleInput = document.getElementById('blockTitleInput');
+            if (titleInput) {
+                const newTitle = titleInput.textContent.trim();
+                const module = canvasData[canvasId].modules.find(m => m.id === moduleId);
+                if (module) {
+                    if (!module.textBlocks) module.textBlocks = [];
+                    if (typeof module.textBlocks[blockIndex] === 'string') {
+                        module.textBlocks[blockIndex] = {title: '', content: module.textBlocks[blockIndex]};
+                    }
+                    module.textBlocks[blockIndex].title = newTitle;
+                    await saveModule(canvasId, moduleId, module);
+                }
+            }
+        }
+
+        function openModuleView(canvasId, moduleId) {
+            const url = `all-in-organizer-module-view.html?canvas=${canvasId}&module=${moduleId}`;
+            window.location.href = url; // Same tab instead of window.open
+        }
+
+        function navigateToCanvas(canvasId) {
+            console.log('📍 Navigating to canvas:', canvasId);
+
+            // Update active nav item
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.canvas === canvasId) {
+                    item.classList.add('active');
+                }
+            });
+
+            // Update current canvas
+            currentCanvas = canvasId;
+
+            // Update URL without reloading page
+            const newUrl = canvasId === 'overview'
+                ? 'index.html'
+                : `index.html?canvas=${canvasId}`;
+            window.history.pushState({canvas: canvasId}, '', newUrl);
+
+            // Render canvas
+            renderCurrentCanvas();
+        }
+
+        function getTotalElements() {
+             let total = 0;
+             Object.keys(canvasData).forEach(canvasId => {
+                 if (canvasId === 'overview') return;
+                 const canvas = canvasData[canvasId];
+                 if (canvas.modules) {
+                     canvas.modules.forEach(module => {
+                         total += getElementCount(module, 'text');
+                         total += getElementCount(module, 'table');
+                         total += getElementCount(module, 'links');
+                         total += getElementCount(module, 'images');
+                         total += getElementCount(module, 'audio');
+                         total += getElementCount(module, 'video');
+                         total += getElementCount(module, 'documents');
+                     });
+                 }
+             });
+             return total;
+         }
+
+         function updateClearStorageButton() {
+             const btn = document.getElementById('clearStorageBtn');
+             if (btn) {
+                 const total = getTotalElements();
+                 btn.textContent = total > 0 ? `🗑️ Clear Storage (${total})` : '🗑️ Clear Storage';
+             }
+         }
+
+         function renderCurrentCanvas() {
+               const container = document.getElementById('canvasContainer');
+               container.innerHTML = `<div class="canvas">${renderCanvas(currentCanvas)}</div>`;
+               updateClearStorageButton();
+ 
+               // Check table sizes after rendering
+               setTimeout(() => {
+                   const tableBlocks = document.querySelectorAll('.table-block');
+                   tableBlocks.forEach(block => checkTableSize(block));
+               }, 100);
+           }
+
+
+        function performSearch(query) {
+            if (!query.trim()) {
+                document.getElementById('searchResults').style.display = 'none';
+                return;
+            }
+
+            const results = [];
+            const canvasesToSearch = currentCanvas === 'overview' ? Object.keys(canvasData) : [currentCanvas];
+
+            canvasesToSearch.forEach(canvasId => {
+                if (canvasId === 'overview') return; // Skip overview canvas
+
+                const canvas = canvasData[canvasId];
+                canvas.modules.forEach(module => {
+                    // Search in module title
+                    if (module.title.toLowerCase().includes(query.toLowerCase())) {
+                        results.push({
+                            type: 'module',
+                            canvasId: canvasId,
+                            moduleId: module.id,
+                            title: module.title,
+                            context: `Module in ${canvas.title}`,
+                            content: module.content || ''
+                        });
+                    }
+
+                    // Search in module content
+                    if (module.content && module.content.toLowerCase().includes(query.toLowerCase())) {
+                        results.push({
+                            type: 'content',
+                            canvasId: canvasId,
+                            moduleId: module.id,
+                            title: module.title,
+                            context: `Content in ${canvas.title}`,
+                            content: module.content
+                        });
+                    }
+
+                    // Search in table data
+                    if (module.tableData) {
+                        module.tableData.forEach((row, rowIdx) => {
+                            row.forEach((cell, cellIdx) => {
+                                if (cell.toLowerCase().includes(query.toLowerCase())) {
+                                    results.push({
+                                        type: 'table',
+                                        canvasId: canvasId,
+                                        moduleId: module.id,
+                                        title: module.title,
+                                        context: `Table in ${canvas.title} - Row ${rowIdx + 1}, Col ${cellIdx + 1}`,
+                                        content: cell
+                                    });
+                                }
+                            });
+                        });
+                    }
+
+                    // Search in links
+                    if (module.links) {
+                        module.links.forEach(link => {
+                            if (link.title.toLowerCase().includes(query.toLowerCase()) ||
+                                link.url.toLowerCase().includes(query.toLowerCase())) {
+                                results.push({
+                                    type: 'link',
+                                    canvasId: canvasId,
+                                    moduleId: module.id,
+                                    title: module.title,
+                                    context: `Link in ${canvas.title}`,
+                                    content: link.title
+                                });
+                            }
+                        });
+                    }
+
+                    // Search in relations (as tags)
+                    if (module.relations) {
+                        module.relations.forEach(relation => {
+                            if (relation.toLowerCase().includes(query.toLowerCase())) {
+                                results.push({
+                                    type: 'relation',
+                                    canvasId: canvasId,
+                                    moduleId: module.id,
+                                    title: module.title,
+                                    context: `Relation in ${canvas.title}`,
+                                    content: relation
+                                });
+                            }
+                        });
+                    }
+                });
+            });
+
+            displaySearchResults(results);
+        }
+
+        function displaySearchResults(results) {
+            const resultsContainer = document.getElementById('searchResults');
+
+            if (results.length === 0) {
+                resultsContainer.innerHTML = '<div class="search-result-item">No results found</div>';
+                resultsContainer.style.display = 'block';
+                return;
+            }
+
+            // Group results by canvas
+            const groupedResults = {};
+            results.forEach(result => {
+                if (!groupedResults[result.canvasId]) {
+                    groupedResults[result.canvasId] = [];
+                }
+                groupedResults[result.canvasId].push(result);
+            });
+
+            let html = '';
+            Object.keys(groupedResults).forEach(canvasId => {
+                const canvas = canvasData[canvasId];
+                html += `<div class="search-result-group">
+                    <div class="search-result-canvas-title">${canvas.title}</div>`;
+
+                groupedResults[canvasId].forEach(result => {
+                    html += `
+                        <div class="search-result-item" data-canvas="${result.canvasId}" data-module="${result.moduleId}">
+                            <div class="search-result-title">${result.title}</div>
+                            <div class="search-result-context">${result.context}</div>
+                            <div class="search-result-type">${result.type}</div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            });
+
+            resultsContainer.innerHTML = html;
+            resultsContainer.style.display = 'block';
+
+            // Add click handlers
+            document.querySelectorAll('.search-result-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const canvasId = item.dataset.canvas;
+                    const moduleId = item.dataset.module;
+                    if (canvasId && moduleId) {
+                        navigateToCanvas(canvasId);
+                        // Scroll to module after a short delay to allow canvas rendering
+                        setTimeout(() => {
+                            const moduleElement = document.querySelector(`[data-module-id="${moduleId}"]`);
+                            if (moduleElement) {
+                                moduleElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                // Add temporary highlight
+                                moduleElement.style.boxShadow = '0 0 0 3px #00d4ff';
+                                setTimeout(() => {
+                                    moduleElement.style.boxShadow = '';
+                                }, 2000);
+                            }
+                        }, 100);
+                    }
+                    // Hide results after selection
+                    resultsContainer.style.display = 'none';
+                    document.getElementById('searchInput').value = '';
+                });
+            });
+        }
+
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                navigateToCanvas(item.dataset.canvas);
+            });
+        });
+
+        // Search input event listener
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            performSearch(e.target.value);
+        });
+
+        // Sidebar toggle functionality
+        document.getElementById('sidebarToggle').addEventListener('click', () => {
+            const sidebar = document.querySelector('.sidebar');
+            const toggleBtn = document.getElementById('sidebarToggle');
+
+            sidebar.classList.toggle('collapsed');
+
+            if (sidebar.classList.contains('collapsed')) {
+                toggleBtn.textContent = '▷';
+            } else {
+                toggleBtn.textContent = '◁';
+            }
+        });
+
+        // Hide search results when clicking outside
+        document.addEventListener('click', (e) => {
+            const searchContainer = document.querySelector('.search-container');
+            const searchResults = document.getElementById('searchResults');
+            if (searchContainer && !searchContainer.contains(e.target)) {
+                searchResults.style.display = 'none';
+            }
+        });
+
+        renderCurrentCanvas();
+
+        // Table column resizing functionality
+        let isResizing = false;
+        let currentResizer = null;
+        let startX = 0;
+        let startWidth = 0;
+        let tableElement = null;
+        let columnIndex = 0;
+
+        function startColumnResize(event, canvasId, moduleId, tableIdx, colIdx) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            isResizing = true;
+            currentResizer = event.target;
+            startX = event.clientX;
+
+            // Find the table element
+            tableElement = currentResizer.closest('.table-block').querySelector('table');
+            columnIndex = colIdx;
+
+            // Get the current width of the column
+            const tableRect = tableElement.getBoundingClientRect();
+            const tableWidth = tableRect.width;
+            const colCount = tableElement.querySelector('tr').children.length;
+
+            // Calculate approximate column width (assuming equal distribution initially)
+            startWidth = tableWidth / colCount;
+
+            // Add event listeners
+            document.addEventListener('mousemove', handleColumnResize);
+            document.addEventListener('mouseup', stopColumnResize);
+
+            // Prevent text selection during resize
+            document.body.style.userSelect = 'none';
+        }
+
+        function handleColumnResize(event) {
+            if (!isResizing || !tableElement) return;
+
+            const deltaX = event.clientX - startX;
+            const newWidth = Math.max(50, startWidth + deltaX); // Minimum width of 50px
+
+            // Apply width to all cells in the column
+            const rows = tableElement.querySelectorAll('tr');
+            rows.forEach(row => {
+                const cell = row.children[columnIndex];
+                if (cell) {
+                    cell.style.width = newWidth + 'px';
+                    cell.style.minWidth = newWidth + 'px';
+                    cell.style.maxWidth = newWidth + 'px';
+                }
+            });
+        }
+
+        function stopColumnResize() {
+            if (!isResizing) return;
+
+            isResizing = false;
+            currentResizer = null;
+            tableElement = null;
+
+            // Remove event listeners
+            document.removeEventListener('mousemove', handleColumnResize);
+            document.removeEventListener('mouseup', stopColumnResize);
+
+            // Restore text selection
+            document.body.style.userSelect = '';
+
+            // Check if table needs scaling after resize
+            setTimeout(() => {
+                const tableBlocks = document.querySelectorAll('.table-block');
+                tableBlocks.forEach(block => checkTableSize(block));
+            }, 100);
+        }
+
+        function checkTableSize(tableBlock) {
+            const table = tableBlock.querySelector('table');
+            if (!table) return;
+
+            const container = tableBlock;
+            const containerRect = container.getBoundingClientRect();
+            const containerWidth = containerRect.width;
+            const containerHeight = containerRect.height;
+
+            // Get natural table dimensions
+            const naturalWidth = table.scrollWidth;
+            const naturalHeight = table.scrollHeight;
+
+            // Calculate aspect ratios
+            const tableAspectRatio = naturalWidth / naturalHeight;
+            const containerAspectRatio = containerWidth / containerHeight;
+
+            let scaleFactor = 1;
+
+            if (tableAspectRatio > 1) {
+                // Landscape table - scale to fit horizontally (16:9 aspect ratio)
+                scaleFactor = containerWidth / naturalWidth;
+            } else {
+                // Portrait table - scale to fit vertically (9:16 aspect ratio)
+                scaleFactor = containerHeight / naturalHeight;
+            }
+
+            // Apply scaling if needed
+            if (scaleFactor < 1) {
+                table.style.transform = `scale(${scaleFactor})`;
+                table.style.transformOrigin = 'top left';
+                container.classList.add('scaled');
+            } else {
+                table.style.transform = 'scale(1)';
+                table.style.transformOrigin = 'top left';
+                container.classList.remove('scaled');
+            }
+        }
+
+window.addEventListener('popstate', (event) => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const canvasParam = urlParams.get('canvas');
+    if (canvasParam && canvasData[canvasParam]) {
+        navigateToCanvas(canvasParam);
+    } else {
+        navigateToCanvas('overview');
+    }
+});
+    </script>
+</body>
+</html>

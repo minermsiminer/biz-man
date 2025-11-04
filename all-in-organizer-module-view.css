@@ -1,0 +1,314 @@
+.module-selector {
+    margin-bottom: 20px;
+    padding: 16px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 8px;
+}
+
+.module-selector select {
+    background: #252525;
+    color: #e0e0e0;
+    border: 1px solid #333;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.canvas-viewport {
+    position: relative;
+    width: 100%;
+    height: 80vh;
+    background: #0a0a0a;
+    border: 2px solid #333;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.canvas-element {
+    position: absolute;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 12px;
+    cursor: move;
+    min-width: 150px;
+    max-width: 300px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    z-index: 10;
+}
+
+.canvas-element:hover {
+    border-color: #00d4ff;
+    box-shadow: 0 4px 12px rgba(0,212,255,0.2);
+}
+
+.canvas-element.dragging {
+    opacity: 0.5;
+    z-index: 100;
+}
+
+.element-content {
+    color: #e0e0e0;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.table-content table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.table-content td {
+    padding: 6px 8px;
+    border: 1px solid #333;
+    color: #e0e0e0;
+    font-size: 12px;
+}
+
+.table-content tr:nth-child(odd) {
+    background: #252525;
+}
+
+.table-content tr:nth-child(even) {
+    background: #1a1a1a;
+}
+
+.element-tags {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.tag {
+    background: #252525;
+    color: #00d4ff;
+    padding: 2px 6px;
+    border-radius: 12px;
+    font-size: 12px;
+    border: 1px solid #333;
+}
+
+.tag-input {
+    margin-top: 8px;
+    display: flex;
+    gap: 4px;
+}
+
+.tag-input input {
+    flex: 1;
+    background: #252525;
+    color: #e0e0e0;
+    border: 1px solid #333;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+}
+
+.tag-input button {
+    background: #00d4ff;
+    color: #0a0a0a;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.connection-line {
+    position: absolute;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.controls {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 16px;
+    z-index: 1000;
+}
+
+.controls button {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+    background: #252525;
+    color: #e0e0e0;
+    border: 1px solid #333;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.controls button:hover {
+    background: #333;
+    border-color: #00d4ff;
+}
+
+.draggable-controls {
+    position: fixed !important;
+    bottom: auto !important;
+    left: 20px;
+    top: 80px;
+    width: auto;
+    max-width: 300px;
+    background: rgba(26, 26, 26, 0.95);
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 8px;
+    z-index: 1000;
+    cursor: move;
+}
+
+.controls-handle {
+    background: #333;
+    padding: 4px 8px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    text-align: center;
+    font-size: 11px;
+    color: #00d4ff;
+    cursor: move;
+    user-select: none;
+}
+
+.draggable-controls .filter-panel {
+    margin-bottom: 8px;
+}
+
+.draggable-controls .filter-title {
+    font-size: 11px;
+    margin-bottom: 4px;
+}
+
+.draggable-controls .filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.draggable-controls .filter-options label {
+    font-size: 14px;
+    margin: 0;
+    padding: 2px 4px;
+    background: rgba(0, 212, 255, 0.1);
+    border-radius: 3px;
+}
+
+.draggable-controls .control-buttons {
+    display: flex;
+    gap: 4px;
+}
+
+.draggable-controls .control-buttons button {
+    flex: 1;
+    padding: 4px 8px;
+    font-size: 16px;
+}
+
+.filter-panel {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+}
+
+.filter-title {
+    color: #00d4ff;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.filter-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.filter-options label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: #e0e0e0;
+    cursor: pointer;
+}
+
+.filter-options input[type="checkbox"] {
+    margin: 0;
+}
+
+.control-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.canvas-element.filtered {
+    display: none;
+}
+
+.link-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 20px;
+    z-index: 2000;
+    min-width: 400px;
+}
+
+.link-dialog h3 {
+    color: #00d4ff;
+    margin-top: 0;
+}
+
+.link-dialog select {
+    width: 100%;
+    margin-bottom: 12px;
+    background: #252525;
+    color: #e0e0e0;
+    border: 1px solid #333;
+    padding: 8px;
+    border-radius: 4px;
+}
+
+.link-dialog .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 1999;
+}
+
+/* Fix drop event bubbling by making content elements transparent to pointer events */
+.canvas-element .element-content,
+.canvas-element .table-content,
+.canvas-element img,
+.canvas-element audio,
+.canvas-element video,
+.canvas-element a {
+    pointer-events: none;
+}

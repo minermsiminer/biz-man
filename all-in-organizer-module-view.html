@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Module Canvas View</title>
+    <link rel="stylesheet" href="all-in-organizer.css">
+    <link rel="stylesheet" href="all-in-organizer-module-view.css">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2300d4ff'%3E%3Cpath d='M20 7h-4V5c0-.55-.45-1-1-1h-6c-.55 0-1 .45-1 1v2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zM10 5h4v2h-4V5zm1 13c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z'/%3E%3C/svg%3E">
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">Module Canvas</div>
+                <button class="sidebar-toggle" id="sidebarToggle">◁</button>
+            </div>
+            <div class="nav-item active" onclick="goBackToOrganizer()">🎨 Canvas View</div>
+        </div>
+
+        <div class="canvas-container">
+            <div class="module-selector">
+                <label for="moduleSelect">Select Module:</label>
+                <select id="moduleSelect" onchange="loadModule(this.value)">
+                    <option value="">Choose a module...</option>
+                </select>
+            </div>
+
+            <div class="canvas-viewport" id="canvasViewport">
+                <!-- Canvas elements will be rendered here -->
+            </div>
+
+            <div class="controls draggable-controls" id="controlsPanel">
+                <div class="controls-handle" id="controlsHandle">⋮⋮ Drag Controls</div>
+                <div class="filter-panel">
+                    <div class="filter-title">Show:</div>
+                    <div class="filter-options">
+                       <div class="filter-options">
+                            <label><input type="checkbox" id="filter-text" checked onchange="updateFilters()"> 📝 Text</label>
+                            <label><input type="checkbox" id="filter-table" checked onchange="updateFilters()"> 📊 Table</label>
+                            <label><input type="checkbox" id="filter-links" checked onchange="updateFilters()"> 🔗 Links</label>
+                            <label><input type="checkbox" id="filter-images" checked onchange="updateFilters()"> 🖼️ Images</label>
+                            <label><input type="checkbox" id="filter-audio" checked onchange="updateFilters()"> 🎵 Audio</label>
+                            <label><input type="checkbox" id="filter-video" checked onchange="updateFilters()"> 🎥 Video</label>
+                            <label><input type="checkbox" id="filter-documents" checked onchange="updateFilters()"> 📄 Docs</label>
+                        </div>
+                    </div>
+                <div class="control-buttons">
+                    <button onclick="savePositions()">💾 Spots </button>
+                    <button onclick="createLinkDialog()">🔗 Link </button>
+                    <button onclick="clearCanvas()">🗑️ Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Link creation dialog (hidden by default) -->
+    <div id="linkDialog" class="link-dialog" style="display: none;">
+        <h3>Create Link Between Elements</h3>
+        <p>Select source element:</p>
+        <select id="sourceElement">
+            <option value="">Choose element...</option>
+        </select>
+        <p>Select target element from other modules:</p>
+        <select id="targetElement">
+            <option value="">Choose element...</option>
+        </select>
+        <div class="buttons">
+            <button onclick="cancelLink()">Cancel</button>
+            <button onclick="confirmLink()">Create Link</button>
+        </div>
+    </div>
+    <div id="overlay" class="overlay" style="display: none;" onclick="cancelLink()"></div>
+
+    <script src="all-in-organizer-const.js"></script>
+    <script src="all-in-organizer-storage.js"></script>
+    <script src="all-in-organizer-drag-drop.js"></script>
+    <script>
+        const POSITIONS_KEY = 'moduleCanvasPositions';
+        const TAGS_KEY = 'moduleCanvasTags';
+
+        let canvasData = {};
+        let currentModuleId = '';
+        let elements = [];
+        let connections = [];
+        let activeFilters = {
+            text: true,
+            table: true,
+            links: true,
+            images: true,
+            audio: true,
+            video: true,
+            documents: true
+        };
+
+        async function init() {
+            console.log('🚀 Initializing module view...');
+            await initDB();
+            await migrateFromLocalStorage();
+            await loadFromStorage();
+            
+            populateModuleSelector();
+            loadPositions();
+            loadTags();
+            
+            // Get canvas and module from URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const canvasId = urlParams.get('canvas');
+            const moduleId = urlParams.get('module');
+            
+            if (canvasId && moduleId) {
+                const fullModuleId = `${canvasId}:${moduleId}`;
+                const select = document.getElementById('moduleSelect');
+                select.value = fullModuleId;
+                loadModule(fullModuleId);
+                console.log('📂 Loaded module from URL:', fullModuleId);
+            }
+        }
+
+        function loadPositions() {
+            const stored = localStorage.getItem(POSITIONS_KEY);
+            return stored ? JSON.parse(stored) : {};
+        }
+
+        function savePositions() {
+            const positions = {};
+            elements.forEach(el => {
+                const rect = el.element.getBoundingClientRect();
+                const viewport = document.getElementById('canvasViewport').getBoundingClientRect();
+                positions[el.id] = {
+                    x: rect.left - viewport.left,
+                    y: rect.top - viewport.top
+                };
+            });
+            localStorage.setItem(POSITIONS_KEY, JSON.stringify(positions));
+        }
+
+        function loadTags() {
+            const stored = localStorage.getItem(TAGS_KEY);
+            return stored ? JSON.parse(stored) : {};
+        }
+
+        function saveTags() {
+            const tags = {};
+            elements.forEach(el => {
+                tags[el.id] = el.tags;
+            });
+            localStorage.setItem(TAGS_KEY, JSON.stringify(tags));
+        }
+
+        function populateModuleSelector() {
+            const select = document.getElementById('moduleSelect');
+            select.innerHTML = '<option value="">Choose a module...</option>';
+
+            Object.keys(canvasData).forEach(canvasId => {
+                if (canvasId !== 'overview') {
+                    const canvas = canvasData[canvasId];
+                    canvas.modules.forEach(module => {
+                        const option = document.createElement('option');
+                        option.value = `${canvasId}:${module.id}`;
+                        option.textContent = `${canvas.title} - ${module.title}`;
+                        select.appendChild(option);
+                    });
+                }
+            });
+        }
+
+        function loadModule(moduleKey) {
+            if (!moduleKey) return;
+
+            const [canvasId, moduleId] = moduleKey.split(':');
+            currentModuleId = moduleId;
+
+            console.log('📂 Loading module:', moduleKey, 'from canvas:', canvasId);
+            const module = canvasData[canvasId].modules.find(m => m.id === moduleId);
+            console.log('📋 Module data:', module);
+            if (!module) {
+                console.warn('❌ Module not found:', moduleId);
+                return;
+            }
+
+            // Clear existing elements
+            clearCanvas();
+
+            // Parse module content into elements
+            elements = parseModuleContent(module, canvasId);
+            console.log('🔧 Parsed elements:', elements);
+
+            // Load saved positions and tags
+            const positions = loadPositions();
+            const tags = loadTags();
+
+            // Render elements
+            const viewport = document.getElementById('canvasViewport');
+            console.log('🎨 Viewport element:', viewport);
+            
+            elements.forEach((el, idx) => {
+                console.log(`🖼️ Creating element ${idx}:`, el.type, el.id);
+                el.tags = tags[el.id] || [];
+                el.element = createElement(el);
+                console.log('✅ Element created:', el.element);
+
+                // Set position
+                const pos = positions[el.id] || { x: 100 + (idx * 50), y: 100 + (idx * 50) };
+                el.element.style.left = pos.x + 'px';
+                el.element.style.top = pos.y + 'px';
+                console.log('📍 Position set:', pos);
+
+                viewport.appendChild(el.element);
+                console.log('➕ Element appended to viewport');
+            });
+
+            console.log('🎯 Total elements in viewport:', viewport.children.length);
+
+            // Apply initial filters
+            updateFilters();
+
+            // Draw connections
+            drawConnections();
+        }
+
+        function parseModuleContent(module, canvasId) {
+            console.log('🔍 Parsing module content for:', module.id, 'module data:', module);
+            const elements = [];
+            let elementId = 0;
+
+            function addElement(content, type = 'text', index = null) {
+                const stableId = index !== null ? `${canvasId}-${module.id}-${type}-${index}` : `${canvasId}-${module.id}-${elementId++}`;
+                console.log('➕ Adding element:', { id: stableId, content: typeof content === 'string' ? content.substring(0, 50) + '...' : content, type, index });
+                
+                elements.push({
+                    id: stableId,
+                    content: content,
+                    type: type,
+                    tags: [],
+                    moduleId: module.id,
+                    canvasId: canvasId,
+                    contentIndex: index
+                });
+            }
+
+            // Parse text content
+            if (module.textBlocks && Array.isArray(module.textBlocks) && module.textBlocks.length > 0) {
+                console.log('📝 Found textBlocks:', module.textBlocks);
+                module.textBlocks.forEach((block, idx) => {
+                    if (block && block.trim()) {
+                        addElement(block.trim(), 'text', idx);
+                    }
+                });
+            } else if (module.content && module.content.trim()) {
+                console.log('📝 Found single content:', module.content);
+                addElement(module.content.trim(), 'text', 0);
+            }
+
+            // Parse table content
+            if (module.tables && Array.isArray(module.tables) && module.tables.length > 0) {
+                console.log('📊 Found tables:', module.tables);
+                module.tables.forEach((tableData, tableIdx) => {
+                    if (tableData && Array.isArray(tableData) && tableData.length > 0) {
+                        const hasContent = tableData.some(row =>
+                            Array.isArray(row) && row.some(cell => cell && String(cell).trim())
+                        );
+                        if (hasContent) {
+                            const tableHTML = tableData.map(row => {
+                                const cells = row.map(cell => `<td>${cell || ''}</td>`).join('');
+                                return `<tr>${cells}</tr>`;
+                            }).join('');
+                            addElement(`<table>${tableHTML}</table>`, 'table', tableIdx);
+                        }
+                    }
+                });
+            } else if (module.tableData && Array.isArray(module.tableData) && module.tableData.length > 0) {
+                const hasContent = module.tableData.some(row =>
+                    Array.isArray(row) && row.some(cell => cell && String(cell).trim())
+                );
+                if (hasContent) {
+                    console.log('📊 Found legacy tableData:', module.tableData);
+                    const tableHTML = module.tableData.map(row => {
+                        const cells = row.map(cell => `<td>${cell || ''}</td>`).join('');
+                        return `<tr>${cells}</tr>`;
+                    }).join('');
+                    addElement(`<table>${tableHTML}</table>`, 'table', 0);
+                }
+            }
+
+            // Parse links
+            if (module.links && Array.isArray(module.links) && module.links.length > 0) {
+                console.log('🔗 Found links:', module.links);
+                module.links.forEach((link, idx) => {
+                    addElement(`${link.title}: ${link.url}`, 'link', idx);
+                });
+            }
+
+            // Parse images
+            if (module.images && Array.isArray(module.images) && module.images.length > 0) {
+                console.log('🖼️ Found images:', module.images);
+                module.images.forEach((img, idx) => {
+                    addElement(img, 'image', idx);
+                });
+            }
+
+            // Parse audio
+            if (module.audioFiles && Array.isArray(module.audioFiles) && module.audioFiles.length > 0) {
+                console.log('🎵 Found audio:', module.audioFiles);
+                module.audioFiles.forEach((audio, idx) => {
+                    const audioSrc = audio.data || audio;
+                    addElement(audioSrc, 'audio', idx);
+                });
+            }
+
+            // Parse video
+            if (module.videos && Array.isArray(module.videos) && module.videos.length > 0) {
+                console.log('🎥 Found videos:', module.videos);
+                module.videos.forEach((video, idx) => {
+                    addElement(video, 'video', idx);
+                });
+            }
+
+            // Parse documents
+            if (module.documents && Array.isArray(module.documents) && module.documents.length > 0) {
+                console.log('📄 Found documents:', module.documents);
+                module.documents.forEach((doc, idx) => {
+                    addElement(`${doc.title}: ${doc.url}`, 'document', idx);
+                });
+            }
+
+            console.log('✅ Parsed elements count:', elements.length);
+            return elements;
+        }
+
+        function createElement(el) {
+            const div = document.createElement('div');
+            div.className = 'canvas-element';
+            div.dataset.elementId = el.id;
+
+            let content = '';
+            switch(el.type) {
+                case 'image':
+                    content = `<img src="${el.content}" style="max-width: 100%; max-height: 150px; object-fit: cover;" alt="Image">`;
+                    break;
+                case 'audio':
+                    content = `<audio controls src="${el.content}" style="width: 100%;"></audio>`;
+                    break;
+                case 'video':
+                    const videoTitle = el.content.startsWith('data:') ? 'Local Video' : (el.content.split('/').pop() || 'External Video');
+                    content = `<div>
+                        <div style="font-size: 12px; color: #999; margin-bottom: 4px;">${videoTitle}</div>
+                        <video controls style="max-width: 100%; max-height: 150px;">
+                            <source src="${el.content}" type="video/mp4">
+                            Your browser does not support the video tag.
+                        </video>
+                    </div>`;
+                    break;
+                case 'table':
+                    content = `<div class="table-content">${el.content}</div>`;
+                    break;
+                case 'document':
+                    const [title, url] = el.content.split(': ');
+                    content = `<a href="${url}" target="_blank" style="display: block; padding: 8px; background: #f0f0f0; border-radius: 4px; text-decoration: none; color: #333;">📄 ${title}</a>`;
+                    break;
+                case 'link':
+                    const [linkTitle, linkUrl] = el.content.split(': ');
+                    content = `<a href="${linkUrl}" target="_blank">${linkTitle}</a>`;
+                    break;
+                default:
+                    content = `<div class="element-content">${el.content || ''}</div>`;
+            }
+
+            const tagsHtml = el.tags.map(tag => `<span class="tag">${tag}</span>`).join('');
+
+            div.innerHTML = `
+                ${content}
+                <div class="element-tags">${tagsHtml}</div>
+                <div class="tag-input">
+                    <input type="text" placeholder="Add tag..." onkeypress="addTag(event, '${el.id}')">
+                    <button onclick="addTagFromInput('${el.id}')">+</button>
+                </div>
+            `;
+
+            // Add drag listeners using the external drag-drop module
+            div.addEventListener('mousedown', startDrag);
+            div.addEventListener('touchstart', startDrag);
+
+            return div;
+        }
+
+
+        function addTag(e, elementId) {
+            if (e.key === 'Enter') {
+                addTagFromInput(elementId);
+            }
+        }
+
+        function addTagFromInput(elementId) {
+            const element = elements.find(el => el.id === elementId);
+            if (!element) return;
+
+            const input = element.element.querySelector('.tag-input input');
+            const tag = input.value.trim();
+
+            if (tag && !element.tags.includes(tag)) {
+                element.tags.push(tag);
+                updateElementTags(element);
+                saveTags();
+                drawConnections();
+            }
+
+            input.value = '';
+        }
+
+        function updateElementTags(element) {
+            const tagsContainer = element.element.querySelector('.element-tags');
+            tagsContainer.innerHTML = element.tags.map(tag => `<span class="tag">${tag}</span>`).join('');
+        }
+
+        function drawConnections() {
+            // Clear existing lines
+            document.querySelectorAll('.connection-line').forEach(line => line.remove());
+
+            const viewport = document.getElementById('canvasViewport');
+
+            // Find elements with matching tags (only include visible elements)
+            const tagMap = {};
+            elements.forEach(el => {
+                if (!el.element.classList.contains('filtered')) {
+                    el.tags.forEach(tag => {
+                        if (!tagMap[tag]) tagMap[tag] = [];
+                        tagMap[tag].push(el);
+                    });
+                }
+            });
+
+            // Draw lines between elements with matching tags
+            Object.keys(tagMap).forEach(tag => {
+                const taggedElements = tagMap[tag];
+                if (taggedElements.length > 1) {
+                    for (let i = 0; i < taggedElements.length - 1; i++) {
+                        for (let j = i + 1; j < taggedElements.length; j++) {
+                            drawLine(taggedElements[i], taggedElements[j], tag);
+                        }
+                    }
+                }
+            });
+        }
+
+        function drawLine(el1, el2, tag) {
+            const rect1 = el1.element.getBoundingClientRect();
+            const rect2 = el2.element.getBoundingClientRect();
+            const viewport = document.getElementById('canvasViewport').getBoundingClientRect();
+
+            const x1 = rect1.left + rect1.width / 2 - viewport.left;
+            const y1 = rect1.top + rect1.height / 2 - viewport.top;
+            const x2 = rect2.left + rect2.width / 2 - viewport.left;
+            const y2 = rect2.top + rect2.height / 2 - viewport.top;
+
+            const distance = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+            const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+
+            const line = document.createElement('div');
+            line.className = 'connection-line';
+            line.style.width = distance + 'px';
+            line.style.height = '2px';
+            line.style.background = '#00d4ff';
+            line.style.position = 'absolute';
+            line.style.left = x1 + 'px';
+            line.style.top = y1 + 'px';
+            line.style.transformOrigin = '0 50%';
+            line.style.transform = `rotate(${angle}deg)`;
+            line.title = `Connected by tag: ${tag}`;
+
+            document.getElementById('canvasViewport').appendChild(line);
+        }
+
+        function createLinkDialog() {
+            const dialog = document.getElementById('linkDialog');
+            const overlay = document.getElementById('overlay');
+            const sourceSelect = document.getElementById('sourceElement');
+            const targetSelect = document.getElementById('targetElement');
+
+            // Populate source elements
+            sourceSelect.innerHTML = '<option value="">Choose element...</option>';
+            elements.forEach(el => {
+                const option = document.createElement('option');
+                option.value = el.id;
+                option.textContent = el.content.substring(0, 50) + (el.content.length > 50 ? '...' : '');
+                sourceSelect.appendChild(option);
+            });
+
+            // Populate target elements from other modules
+            targetSelect.innerHTML = '<option value="">Choose element...</option>';
+            Object.keys(canvasData).forEach(canvasId => {
+                if (canvasId !== 'overview') {
+                    const canvas = canvasData[canvasId];
+                    canvas.modules.forEach(module => {
+                        if (module.id !== currentModuleId) {
+                            // Parse module content to get elements
+                            const moduleElements = parseModuleContent(module, canvasId);
+                            moduleElements.forEach(el => {
+                                const option = document.createElement('option');
+                                option.value = `${canvasId}:${module.id}:${el.id}`;
+                                option.textContent = `${canvas.title} - ${module.title} - ${el.content.substring(0, 30)}...`;
+                                targetSelect.appendChild(option);
+                            });
+                        }
+                    });
+                }
+            });
+
+            dialog.style.display = 'block';
+            overlay.style.display = 'block';
+        }
+
+        function cancelLink() {
+            document.getElementById('linkDialog').style.display = 'none';
+            document.getElementById('overlay').style.display = 'none';
+        }
+
+        async function confirmLink() {
+            const sourceId = document.getElementById('sourceElement').value;
+            const targetKey = document.getElementById('targetElement').value;
+
+            if (sourceId && targetKey) {
+                const [targetCanvasId, targetModuleId, targetElementId] = targetKey.split(':');
+
+                // Add relation to the source module
+                const sourceElement = elements.find(el => el.id === sourceId);
+                if (sourceElement) {
+                    const module = canvasData[sourceElement.canvasId].modules.find(m => m.id === sourceElement.moduleId);
+                    if (module) {
+                        if (!module.relations) module.relations = [];
+                        if (!module.relations.includes(targetModuleId)) {
+                            module.relations.push(targetModuleId);
+                            await saveAllToStorage();
+                        }
+                    }
+                }
+
+                // Add relation to the target module
+                const targetModule = canvasData[targetCanvasId].modules.find(m => m.id === targetModuleId);
+                if (targetModule) {
+                    if (!targetModule.relations) targetModule.relations = [];
+                    if (!targetModule.relations.includes(sourceElement.moduleId)) {
+                        targetModule.relations.push(sourceElement.moduleId);
+                        await saveAllToStorage();
+                    }
+                }
+            }
+
+            cancelLink();
+        }
+
+        function clearCanvas() {
+            const viewport = document.getElementById('canvasViewport');
+            viewport.innerHTML = '';
+            elements = [];
+            connections = [];
+        }
+
+        function updateFilters() {
+            // Update active filters based on checkbox states
+            activeFilters.text = document.getElementById('filter-text').checked;
+            activeFilters.table = document.getElementById('filter-table').checked;
+            activeFilters.link = document.getElementById('filter-links').checked;
+            activeFilters.image = document.getElementById('filter-images').checked;
+            activeFilters.audio = document.getElementById('filter-audio').checked;
+            activeFilters.video = document.getElementById('filter-video').checked;
+            activeFilters.document = document.getElementById('filter-documents').checked;
+
+            // Apply filters to elements
+            elements.forEach(el => {
+                const isVisible = activeFilters[el.type];
+                if (isVisible) {
+                    el.element.classList.remove('filtered');
+                } else {
+                    el.element.classList.add('filtered');
+                }
+            });
+
+            // Redraw connections
+            drawConnections();
+        }
+
+        function goBackToOrganizer() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const canvasId = urlParams.get('canvas');
+
+            if (canvasId && canvasId !== 'overview') {
+                window.location.href = `index.html?canvas=${canvasId}`;
+            } else {
+                window.location.href = 'index.html';
+            }
+        }
+
+        // Sidebar toggle functionality
+        document.getElementById('sidebarToggle').addEventListener('click', () => {
+            const sidebar = document.querySelector('.sidebar');
+            const toggleBtn = document.getElementById('sidebarToggle');
+
+            sidebar.classList.toggle('collapsed');
+
+            if (sidebar.classList.contains('collapsed')) {
+                toggleBtn.textContent = '▷';
+            } else {
+                toggleBtn.textContent = '◁';
+            }
+        });
+        // Initialize on page load
+        init();
+    </script>
+</body>
+</html>
